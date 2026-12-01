@@ -1,0 +1,36 @@
+# The Supabase project never pauses, and nobody has to do anything for that. Supabase pauses a
+# free project after 7 days without activity; this guard runs every day, reads the project's state
+# and pings it (reads through the public gateway and one database query), or restores it if it
+# was paused anyway (scripts/keepalive.mjs, held by tests/keepalive.test.ts). A failed day is
+# retried the next day: six runs before a pause, and a pause is undone by the next run.
+#
+# Learned 2026-12-01: Supabase warned that the project would be paused after a quiet week. Boel's
+# use is not a schedule, so activity must not depend on it.
+#
+# No npm ci: the script needs only Node. GitHub disables schedules in a public repository after 60
+# days without a commit; the monthly TestFlight refresh commits, which keeps this one alive too.
+name: Supabase keepalive
+
+on:
+  schedule:
+    - cron: '41 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    environment: main
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Ping the project, or restore it if it was paused
+        run: node scripts/keepalive.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}

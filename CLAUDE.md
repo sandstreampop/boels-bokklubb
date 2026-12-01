@@ -155,6 +155,8 @@ file header comment. Reads from the store go through `useStore(selector)` and th
   setup.mjs and ship.mjs. `scripts/web.mjs` dev, build and check of the web version.
 - `.github/workflows/check.yml` on every push and PR, `ship.yml` on push to main (see Shipping),
   `testflight-refresh.yml` daily: rebuilds when Apple's newest build is 28 days old, so it never expires.
+  `supabase-keepalive.yml` daily: pings Supabase (or restores it if paused), so the free project
+  never pauses for a quiet week (`scripts/keepalive.mjs`, `tests/keepalive.test.ts`).
 
 ## Observability (the testing loop)
 
@@ -226,6 +228,7 @@ no longer publish each other's half-done tree. Sessions do not run `npm run upda
     npm run build:ios   # manual escape hatch: the native ship (bump, changelog, build, submit, What to Test, 40 min)
     NODE_USE_ENV_PROXY=1 node --no-warnings scripts/ship.mjs prove   # the bundle proof alone
     NODE_USE_ENV_PROXY=1 node --no-warnings scripts/asc.mjs builds   # what Apple has, with processing state
+    NODE_USE_ENV_PROXY=1 node --no-warnings scripts/keepalive.mjs    # ping Supabase now (`status` only reads its state)
     NODE_USE_ENV_PROXY=1 node --no-warnings scripts/eas.mjs …        # any other eas-cli command, with .env loaded
 
 Do not add npm scripts between native builds: package.json scripts are part of the runtime

@@ -98,11 +98,19 @@ describe('the gates check the tree, never the world', () => {
 describe('App Store Connect refusals a person must fix', () => {
   it('names the agreement Apple is waiting for', () => {
     const body = { errors: [{ status: '403', code: 'FORBIDDEN.REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED' }] };
-    expect(explainAscError(403, body)).toMatch(/agreement/);
+    expect(explainAscError(403, body)?.todo).toMatch(/agreement.*developer\.apple\.com\/account/);
   });
 
   it('names the key when Apple refuses it', () => {
-    expect(explainAscError(401, null)).toMatch(/ASC_KEY_ID/);
+    expect(explainAscError(401, null)?.todo).toMatch(/ASC_KEY/);
+  });
+
+  it('keeps the instruction short enough to be a job name in the failure email', () => {
+    const agreement = { errors: [{ code: 'FORBIDDEN.REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED' }] };
+    for (const e of [explainAscError(403, agreement), explainAscError(401, null)]) {
+      expect(e?.todo.length).toBeLessThanOrEqual(100);
+      expect(e?.todo).not.toMatch(/\n/);
+    }
   });
 
   it('leaves everything else to the raw error', () => {

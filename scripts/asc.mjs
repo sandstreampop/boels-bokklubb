@@ -24,19 +24,33 @@ function need(...names) {
 
 /**
  * What a person has to do about an App Store Connect refusal no code can fix, or null.
+ * Returns { todo, detail }: `todo` is one short line, used as the name of a failing job so that
+ * GitHub's failure email says it (the email shows job names, never annotation text); `detail` is
+ * the longer version for the log.
  * Learned 2026-12-01: Apple answered every request with 403 REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED
- * from 2026-11-13, and the daily refresh's email said only "exit code 1" for eighteen days.
+ * from 2026-11-13, and the daily refresh's email said only "decide failed" for eighteen days.
  */
 export function explainAscError(status, body) {
   const codes = (body?.errors ?? []).map((e) => e?.code).filter(Boolean);
   if (codes.includes('FORBIDDEN.REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED')) {
-    return (
-      'Apple is waiting for Viktor to accept an updated agreement. Sign in to App Store Connect as the ' +
-      'account holder, open Business (Agreements) and accept what is pending; also check ' +
-      'developer.apple.com/account for a banner. Nothing in the repository can do this; the next run works once it is accepted.'
-    );
+    return {
+      todo: 'Apple wants an agreement accepted: developer.apple.com/account, then Run workflow',
+      detail:
+        'Apple is waiting for the account holder to accept an updated agreement (usually the Apple Developer ' +
+        'Program License Agreement). Sign in at https://developer.apple.com/account and accept the banner; ' +
+        'https://appstoreconnect.apple.com/business shows what is pending. Nothing in the repository can do ' +
+        'this. Acceptance can take up to an hour to reach every Apple server; the next run works once it has.',
+    };
   }
-  if (status === 401) return 'Apple refused the API key (401): ASC_KEY_ID, ASC_ISSUER_ID or ASC_KEY_P8_BASE64 is wrong or the key was revoked in App Store Connect (Users and Access, Integrations).';
+  if (status === 401) {
+    return {
+      todo: 'Apple refused the App Store Connect key: replace the ASC_KEY_* secrets in GitHub',
+      detail:
+        'Apple refused the API key (401): ASC_KEY_ID, ASC_ISSUER_ID or ASC_KEY_P8_BASE64 is wrong or the key ' +
+        'was revoked in App Store Connect (Users and Access, Integrations). Replace them in GitHub, Settings, ' +
+        'Environments, main.',
+    };
+  }
   return null;
 }
 
@@ -85,8 +99,10 @@ export async function asc(path, init = {}) {
   }
   if (!res.ok) {
     const detail = typeof body === 'string' ? body : JSON.stringify(body);
-    const why = explainAscError(res.status, body);
-    throw new Error(`${why ? `${why}\n  ` : ''}${method} ${url} -> ${res.status}: ${detail.slice(0, 500)}`);
+    const human = explainAscError(res.status, body);
+    const err = new Error(`${human ? `${human.detail}\n  ` : ''}${method} ${url} -> ${res.status}: ${detail.slice(0, 500)}`);
+    if (human) err.todo = human.todo;
+    throw err;
   }
   return body;
 }

@@ -60,7 +60,7 @@ const log = (msg) => console.log(`\n▶ ${msg}`);
 const ok = (msg) => console.log(`  ✓ ${msg}`);
 const fail = (msg) => {
   console.error(`\n✗ ${msg}`);
-  // The annotation is what GitHub's failure email shows; without it the email says only "exit code 1".
+  // The annotation is what the run page shows (the failure email lists only job names; see testflight-refresh.yml action-needed).
   if (process.env.GITHUB_ACTIONS) {
     const first = String(msg).split('\n')[0].replace(/%/g, '%25').replace(/\r/g, '%0D');
     console.log(`::error title=Ship failed::${first}`);
@@ -472,7 +472,18 @@ async function auto() {
  */
 async function refresh() {
   log('App Store Connect: the newest live TestFlight build');
-  const d = refreshDecision(await ascBuilds({ limit: 20 }), Date.now());
+  let builds;
+  try {
+    builds = await ascBuilds({ limit: 20 });
+  } catch (err) {
+    // Something only Viktor can fix: hand testflight-refresh.yml the one-line instruction, which
+    // becomes the name of the job that fails, so the failure email says what to do.
+    if (!err.todo || !flag('check') || !process.env.GITHUB_OUTPUT) throw err;
+    console.error(`\n✗ ${err.message}`);
+    writeFileSync(process.env.GITHUB_OUTPUT, `due=false\ntodo=${err.todo}\n`, { flag: 'a' });
+    return;
+  }
+  const d = refreshDecision(builds, Date.now());
   ok(d.reason);
   if (d.alarm) {
     console.log(

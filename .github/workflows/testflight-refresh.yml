@@ -40,6 +40,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       due: ${{ steps.decide.outputs.due }}
+      todo: ${{ steps.decide.outputs.todo }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -53,6 +54,23 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
           ASC_APP_ID: ${{ secrets.ASC_APP_ID }}
+
+  # When Apple refuses for a reason only Viktor can fix (an agreement to accept, a revoked key), this
+  # job fails under a name that is the instruction: GitHub's failure email lists job names and
+  # never annotation text. Learned 2026-12-01, after eighteen emails that said only "decide failed".
+  action-needed:
+    needs: decide
+    if: ${{ needs.decide.outputs.todo != '' }}
+    name: ${{ needs.decide.outputs.todo }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: ${{ needs.decide.outputs.todo }}
+        run: |
+          echo "::error title=Action needed::$TODO"
+          exit 1
+        env:
+          TODO: ${{ needs.decide.outputs.todo }}
 
   build-and-submit:
     needs: decide

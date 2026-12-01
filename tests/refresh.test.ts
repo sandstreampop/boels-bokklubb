@@ -12,6 +12,7 @@ import {
   refreshDecision,
 } from '../scripts/refresh.mjs';
 import { EXPO_DOCTOR, GATE_ENV } from '../scripts/doctor.mjs';
+import { explainAscError } from '../scripts/asc.mjs';
 
 const NOW = Date.parse('2026-11-01T06:00:00Z');
 const daysAgo = (d: number) => new Date(NOW - d * DAY_MS).toISOString();
@@ -89,5 +90,23 @@ describe('the gates check the tree, never the world', () => {
   });
   it('runs a pinned expo-doctor, so a new release cannot add a check overnight', () => {
     expect(EXPO_DOCTOR).toMatch(/^expo-doctor@\d+\.\d+\.\d+$/);
+  });
+});
+
+// Learned 2026-12-01: Apple refused every request for eighteen days over an unsigned agreement and
+// the failure email said only "exit code 1". A refusal only a person can fix says what to do.
+describe('App Store Connect refusals a person must fix', () => {
+  it('names the agreement Apple is waiting for', () => {
+    const body = { errors: [{ status: '403', code: 'FORBIDDEN.REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED' }] };
+    expect(explainAscError(403, body)).toMatch(/agreement/);
+  });
+
+  it('names the key when Apple refuses it', () => {
+    expect(explainAscError(401, null)).toMatch(/ASC_KEY_ID/);
+  });
+
+  it('leaves everything else to the raw error', () => {
+    expect(explainAscError(500, { errors: [{ code: 'UNEXPECTED_ERROR' }] })).toBeNull();
+    expect(explainAscError(404, 'not json')).toBeNull();
   });
 });

@@ -60,6 +60,11 @@ const log = (msg) => console.log(`\n▶ ${msg}`);
 const ok = (msg) => console.log(`  ✓ ${msg}`);
 const fail = (msg) => {
   console.error(`\n✗ ${msg}`);
+  // The annotation is what GitHub's failure email shows; without it the email says only "exit code 1".
+  if (process.env.GITHUB_ACTIONS) {
+    const first = String(msg).split('\n')[0].replace(/%/g, '%25').replace(/\r/g, '%0D');
+    console.log(`::error title=Ship failed::${first}`);
+  }
   process.exit(1);
 };
 

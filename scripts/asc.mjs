@@ -22,6 +22,24 @@ function need(...names) {
   if (missing.length) throw new Error(`Missing environment secrets: ${missing.join(', ')}`);
 }
 
+/**
+ * What a person has to do about an App Store Connect refusal no code can fix, or null.
+ * Learned 2026-12-01: Apple answered every request with 403 REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED
+ * from 2026-11-13, and the daily refresh's email said only "exit code 1" for eighteen days.
+ */
+export function explainAscError(status, body) {
+  const codes = (body?.errors ?? []).map((e) => e?.code).filter(Boolean);
+  if (codes.includes('FORBIDDEN.REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED')) {
+    return (
+      'Apple is waiting for Viktor to accept an updated agreement. Sign in to App Store Connect as the ' +
+      'account holder, open Business (Agreements) and accept what is pending; also check ' +
+      'developer.apple.com/account for a banner. Nothing in the repository can do this; the next run works once it is accepted.'
+    );
+  }
+  if (status === 401) return 'Apple refused the API key (401): ASC_KEY_ID, ASC_ISSUER_ID or ASC_KEY_P8_BASE64 is wrong or the key was revoked in App Store Connect (Users and Access, Integrations).';
+  return null;
+}
+
 /** A twenty-minute App Store Connect token (ES256 JWT). */
 export function ascToken() {
   need('ASC_KEY_ID', 'ASC_ISSUER_ID', 'ASC_KEY_P8_BASE64');
@@ -67,7 +85,8 @@ export async function asc(path, init = {}) {
   }
   if (!res.ok) {
     const detail = typeof body === 'string' ? body : JSON.stringify(body);
-    throw new Error(`${method} ${url} -> ${res.status}: ${detail.slice(0, 500)}`);
+    const why = explainAscError(res.status, body);
+    throw new Error(`${why ? `${why}\n  ` : ''}${method} ${url} -> ${res.status}: ${detail.slice(0, 500)}`);
   }
   return body;
 }

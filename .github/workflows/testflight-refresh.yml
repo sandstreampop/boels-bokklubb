@@ -58,15 +58,18 @@ jobs:
   # When Apple refuses for a reason only Viktor can fix (an agreement to accept, a revoked key), this
   # job fails under a name that is the instruction: GitHub's failure email lists job names and
   # never annotation text. Learned 2026-12-01, after eighteen emails that said only "decide failed".
+  # It always runs (a skipped job's name is never evaluated and shows the raw expression) and passes
+  # as "Nothing needed from Viktor" when Apple answered.
   action-needed:
     needs: decide
-    if: ${{ needs.decide.outputs.todo != '' }}
-    name: ${{ needs.decide.outputs.todo }}
+    if: ${{ !cancelled() }}
+    name: ${{ needs.decide.outputs.todo || 'Nothing needed from Viktor' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: ${{ needs.decide.outputs.todo }}
+      - name: ${{ needs.decide.outputs.todo || 'Nothing needed from Viktor' }}
         run: |
+          [ -z "$TODO" ] && exit 0
           echo "::error title=Action needed::$TODO"
           exit 1
         env:
